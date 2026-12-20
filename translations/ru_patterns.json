@@ -373,7 +373,7 @@
   },
   {
     "pattern": "^What a plain right-click on the ground does for this squad\\. MOVE gets there\\. ATTACK MOVE fights its way there and takes it\\. SECURE AREA clears the ground round the click and holds it\\.(?:.*?) DIRECT puts every man under your direct control\\.$",
-    "replace": "Приказ отделению по щелчку правой кнопкой мыши по земле. «ДВИЖЕНИЕ» — идти в указанную точку. «ДВИЖЕНИЕ С БОЕМ» — пробиться к ней и занять позицию. «ЗАНЯТЬ СЕКТОР» — зачистить и удерживать участок вокруг точки. «РУЧНОЙ» — управлять каждым бойцом отдельно."
+    "replace": "Приказ отделению по щелчку правой кнопкой мыши по земле. «ДВИЖЕНИЕ» - идти в указанную точку. «ДВИЖЕНИЕ С БОЕМ» - пробиться к ней и занять позицию. «ЗАНЯТЬ СЕКТОР» - зачистить и удерживать участок вокруг точки. «РУЧНОЙ» - управлять каждым бойцом отдельно."
   },
   {
     "pattern": "^(?i)(\\d+)\\s+RUNNERS?\\s+AT\\s+MOST$",
@@ -545,7 +545,7 @@
   },
   {
     "pattern": "^(?i)Settled after\\s+([^,]+),\\s+(.+)\\s+lying$",
-    "replace": "Время стабилизации — $1, лёжа — $2"
+    "replace": "Время стабилизации - $1, лёжа - $2"
   },
   {
     "pattern": "^(?i)Wider walking\\s+([^,]+),\\s+pinned\\s+([^,]+),\\s+hit\\s+(.+)$",
@@ -565,7 +565,7 @@
   },
   {
     "pattern": "^(?i)A medic has him up in\\s+([^,]+),\\s+anyone else\\s+(.+)$",
-    "replace": "Медик вернёт бойца в строй за $1, любой другой боец — за $2"
+    "replace": "Медик вернёт бойца в строй за $1, любой другой боец - за $2"
   },
   {
     "pattern": "^(?i)(\\d+)\\s+inside\\s+([^,]+),\\s+nothing past\\s+([^,]+),\\s+thrown\\s+(.+)$",
