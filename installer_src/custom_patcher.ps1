@@ -53,11 +53,32 @@ function Clear-FileReadOnly {
     }
 }
 
-function Clear-TreeReadOnly {
-    param([string]$RootDir)
-    if (-not [System.IO.Directory]::Exists($RootDir)) { return }
-    foreach ($f in [System.IO.Directory]::GetFiles($RootDir, '*', [System.IO.SearchOption]::AllDirectories)) {
-        Clear-FileReadOnly -Path $f
+function Test-IsReparsePoint {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    if (-not [System.IO.Directory]::Exists($Path) -and -not [System.IO.File]::Exists($Path)) { return $false }
+    $attr = [System.IO.File]::GetAttributes($Path)
+    return (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Remove-StaleBridgeDirs {
+    param([string[]]$Paths)
+    $ownedFiles = @('mod.json', 'se_bridge.gd')
+    foreach ($dirPath in $Paths) {
+        if ([string]::IsNullOrWhiteSpace($dirPath) -or -not [System.IO.Directory]::Exists($dirPath)) { continue }
+        if (Test-IsReparsePoint -Path $dirPath) { continue }
+        foreach ($fname in $ownedFiles) {
+            $fpath = Join-Path $dirPath $fname
+            if ([System.IO.File]::Exists($fpath) -and -not (Test-IsReparsePoint -Path $fpath)) {
+                Clear-FileReadOnly -Path $fpath
+                [System.IO.File]::Delete($fpath)
+            }
+        }
+        try {
+            if ([System.IO.Directory]::GetFileSystemEntries($dirPath).Length -eq 0) {
+                [System.IO.Directory]::Delete($dirPath, $false)
+            }
+        } catch { }
     }
 }
 
@@ -127,16 +148,6 @@ function Test-IsThirdPartyLoaderDll {
         }
     }
     return $false
-}
-
-function Remove-StaleBridgeDirs {
-    param([string[]]$Paths)
-    foreach ($dirPath in $Paths) {
-        if (-not [string]::IsNullOrWhiteSpace($dirPath) -and [System.IO.Directory]::Exists($dirPath)) {
-            Clear-TreeReadOnly -RootDir $dirPath
-            [System.IO.Directory]::Delete($dirPath, $true)
-        }
-    }
 }
 
 function Read-StateJson {
@@ -449,6 +460,13 @@ function Uninstall-DefiladeLoader {
             if ([System.IO.File]::Exists($origDll)) {
                 Clear-FileReadOnly -Path $origDll
                 [System.IO.File]::Delete($origDll)
+            }
+            $bakCopyClean = Join-Path $BackupDir $script:SentryDllName
+            if ([System.IO.File]::Exists($bakCopyClean)) {
+                try {
+                    Clear-FileReadOnly -Path $bakCopyClean
+                    [System.IO.File]::Delete($bakCopyClean)
+                } catch { }
             }
             Write-Output "Восстановлен оригинальный $script:SentryDllName и удалён $script:SentryOrigName."
         }

@@ -866,5 +866,141 @@
   {
     "pattern": "^CODE\\s+([A-Z0-9-]+)$",
     "replace": "КОД  $1"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+JAN\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ЯНВ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+FEB\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ФЕВ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+MAR\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 МАР. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+APR\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 АПР. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+MAY\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 МАЯ $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+JUN\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ИЮН. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+JUL\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ИЮЛ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+AUG\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 АВГ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+SEP\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 СЕН. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+OCT\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ОКТ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+NOV\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 НОЯ. $2"
+  },
+  {
+    "pattern": "^(\\d{1,2})\\s+DEC\\s+(\\d{2}:\\d{2})$",
+    "replace": "$1 ДЕК. $2"
+  },
+  {
+    "pattern": "^TODAY\\s+(.+)$",
+    "replace": "СЕГОДНЯ $1"
+  },
+  {
+    "pattern": "^YESTERDAY\\s+(.+)$",
+    "replace": "ВЧЕРА $1"
+  },
+  {
+    "pattern": "^played\\s+(.+)$",
+    "replace": "в бою $1"
+  },
+  {
+    "pattern": "^SAVED\\s+·\\s+(.+)$",
+    "replace": "СОХРАНЕНО · $1"
+  },
+  {
+    "pattern": "^saved as\\s+(.+)$",
+    "replace": "сохранено как $1"
+  },
+  {
+    "pattern": "^SAVING \\.\\.\\.\\s+(\\d+)\\s+S\\s+·\\s+A LONG BATTLE TAKES LONGER, IT IS STILL SAVING$",
+    "replace": "СОХРАНЕНИЕ... $1 С · ДОЛГИЙ БОЙ СОХРАНЯЕТСЯ ДОЛЬШЕ, ПОДОЖДИТЕ"
+  },
+  {
+    "pattern": "^Save over (.+?) \\((.+?)\\)\\? What it holds now is replaced by this battle\\.$",
+    "replace": "Перезаписать $1 ($2)? Предыдущие данные заменятся текущим боем."
+  },
+  {
+    "pattern": "^Delete (.+?) \\((.+?)\\)\\? It cannot be brought back\\.$",
+    "replace": "Удалить $1 ($2)? Восстановить его не получится."
+  },
+  {
+    "pattern": "^Bring back the copy of (.+?) saved before the damaged one\\? The damaged copy is set aside\\.$",
+    "replace": "Восстановить копию $1, сделанную до повреждённой? Повреждённая копия будет отложена в сторону."
+  },
+  {
+    "pattern": "^NOT SAVED:\\s+(.+)\\.$",
+    "replace": "НЕ СОХРАНЕНО: $1."
+  },
+  {
+    "pattern": "^NOT SAVED,\\s+(.+)$",
+    "replace": "НЕ СОХРАНЕНО, $1"
+  },
+  {
+    "pattern": "^NOT DELETED:\\s+(.+)\\.$",
+    "replace": "НЕ УДАЛЕНО: $1."
+  },
+  {
+    "pattern": "^NOT RECOVERED:\\s+(.+)\\.$",
+    "replace": "НЕ ВОССТАНОВЛЕНО: $1."
+  },
+  {
+    "pattern": "^THIS SAVE CANNOT BE LOADED:\\s+(.+)\\.$",
+    "replace": "ЭТО СОХРАНЕНИЕ НЕЛЬЗЯ ЗАГРУЗИТЬ: $1."
+  },
+  {
+    "pattern": "^THIS BATTLE COULD NOT BE SAVED, SO NOTHING WAS LOADED:\\s+(.+)\\.$",
+    "replace": "ТЕКУЩИЙ БОЙ НЕ УДАЛОСЬ СОХРАНИТЬ, ЗАГРУЗКА ОТМЕНЕНА: $1."
+  },
+  {
+    "pattern": "^NEWEST DAMAGED\\s+·\\s+(.+)$",
+    "replace": "ПОСЛЕДНЯЯ КОПИЯ ПОВРЕЖДЕНА · $1"
+  },
+  {
+    "pattern": "^Save this battle as a new save, or choose one below to save over it\\.\\s+The newest (\\d+) of (\\d+) are shown\\.$",
+    "replace": "Сохраните бой в новый слот или выберите сохранение ниже для перезаписи.  Показаны последние $1 из $2."
+  },
+  {
+    "pattern": "^Choose a save, then LOAD\\. The battle opens paused, exactly where it was saved\\.\\s+The newest (\\d+) of (\\d+) are shown\\.$",
+    "replace": "Выберите сохранение и нажмите «ЗАГРУЗИТЬ». Бой откроется на паузе с того же момента.  Показаны последние $1 из $2."
+  },
+  {
+    "pattern": "^CO-OP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+password$",
+    "replace": "КООП · $1 из $2 · пароль"
+  },
+  {
+    "pattern": "^CO-OP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in$",
+    "replace": "КООП · $1 из $2"
+  },
+  {
+    "pattern": "^(.+?)\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+password$",
+    "replace": "$1 · $2 из $3 · пароль"
+  },
+  {
+    "pattern": "^(.+?)\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in$",
+    "replace": "$1 · $2 из $3"
   }
 ]

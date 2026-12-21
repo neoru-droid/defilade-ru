@@ -378,11 +378,72 @@ def read_state(state_path: Path) -> dict:
         return {}
 
 
+KNOWN_BRIDGE_FILES = ("mod.json", "se_bridge.gd")
+KNOWN_LOC_FALLBACK_FILES = (
+    "ru_patch.gd",
+    "ru_RU.json",
+    "ru_dict.json",
+    "ru_patterns.json",
+    "fonts/FiraSans-Medium.ttf",
+    "fonts/FiraSans-Bold.ttf",
+)
+
+
+def _reject_symlink_path(path: Path) -> None:
+    if path.is_symlink():
+        raise SystemExit(f"Ошибка безопасности: обнаружена символическая ссылка в целевом пути: {path}")
+
+
+def _prune_empty_dirs(root: Path, subdirs: list[Path] | None = None) -> None:
+    if root.is_symlink() or not root.is_dir():
+        return
+    if subdirs:
+        for d in sorted(set(subdirs), key=lambda x: len(x.parts), reverse=True):
+            if d.is_dir() and not d.is_symlink() and not any(d.iterdir()):
+                d.rmdir()
+    if root.is_dir() and not root.is_symlink() and not any(root.iterdir()):
+        root.rmdir()
+
+
+def _copy_payload_files_safe(src_root: Path, dst_root: Path) -> list[str]:
+    _reject_symlink_path(dst_root)
+    dst_root.mkdir(parents=True, exist_ok=True)
+    installed: list[str] = []
+    for src_file in sorted(p for p in src_root.rglob("*") if p.is_file()):
+        rel = src_file.relative_to(src_root)
+        cur = dst_root
+        for part in rel.parts[:-1]:
+            cur = cur / part
+            _reject_symlink_path(cur)
+            cur.mkdir(exist_ok=True)
+        dst_file = dst_root / rel
+        _reject_symlink_path(dst_file)
+        atomic_write(dst_file, src_file.read_bytes())
+        installed.append(rel.as_posix())
+    return installed
+
+
+def _remove_known_files_safe(root: Path, rel_paths: list[str] | tuple[str, ...]) -> None:
+    if root.is_symlink() or not root.is_dir():
+        return
+    parent_dirs: list[Path] = []
+    for rel in rel_paths:
+        target = root / rel
+        if target.is_symlink():
+            continue
+        if target.is_file():
+            target.unlink()
+            cur = target.parent
+            while cur != root and cur.is_relative_to(root):
+                parent_dirs.append(cur)
+                cur = cur.parent
+    _prune_empty_dirs(root, parent_dirs)
+
+
 def cleanup_stale_bridges(macos_dir: Path, prev_state: dict) -> None:
     candidates = [Path(p) for p in prev_state.get("bridge_dirs", []) if p] + _bridge_targets(macos_dir)
     for sp in candidates:
-        if sp.exists():
-            shutil.rmtree(sp)
+        _remove_known_files_safe(sp, KNOWN_BRIDGE_FILES)
 
 
 def do_install(app_bundle: Path) -> None:
@@ -394,9 +455,8 @@ def do_install(app_bundle: Path) -> None:
     if not loader_src.is_file():
         raise SystemExit(f"Не найден загрузчик macOS: {loader_src}")
 
-    if p["loc_dir"].exists():
-        shutil.rmtree(p["loc_dir"])
-    shutil.copytree(src_files, p["loc_dir"])
+    _reject_symlink_path(p["backup_dir"])
+    installed_loc_files = _copy_payload_files_safe(src_files, p["loc_dir"])
 
     loader_bytes = loader_src.read_bytes()
     loader_sha = sha256_hex(loader_bytes)
@@ -416,10 +476,7 @@ def do_install(app_bundle: Path) -> None:
             raise SystemExit(f"Не найдены файлы моста DefiladeSE: {bridge_src}")
         installed_bridges: list[str] = []
         for dst_b in _bridge_targets(p["macos_dir"]):
-            if dst_b.exists():
-                shutil.rmtree(dst_b)
-            dst_b.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(bridge_src, dst_b)
+            _copy_payload_files_safe(bridge_src, dst_b)
             installed_bridges.append(str(dst_b))
         state = {
             "schema": "NEORU_DEFILADE_LOADER_V1",
@@ -428,6 +485,7 @@ def do_install(app_bundle: Path) -> None:
             "orig_sentry_sha256": "",
             "loader_sha256": "",
             "bridge_dirs": installed_bridges,
+            "installed_loc_files": installed_loc_files,
         }
     elif live_is_ours:
         cleanup_stale_bridges(p["macos_dir"], prev_state)
@@ -442,6 +500,7 @@ def do_install(app_bundle: Path) -> None:
             "orig_sentry_sha256": orig_sha,
             "loader_sha256": loader_sha,
             "bridge_dirs": [],
+            "installed_loc_files": installed_loc_files,
         }
     else:
         cleanup_stale_bridges(p["macos_dir"], prev_state)
@@ -461,6 +520,7 @@ def do_install(app_bundle: Path) -> None:
             "orig_sentry_sha256": orig_sha,
             "loader_sha256": loader_sha,
             "bridge_dirs": [],
+            "installed_loc_files": installed_loc_files,
         }
 
     atomic_write(p["state_path"], (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
@@ -471,12 +531,10 @@ def do_install(app_bundle: Path) -> None:
 def do_uninstall(app_bundle: Path) -> None:
     p = bundle_paths(app_bundle)
     state = read_state(p["state_path"])
-    if p["loc_dir"].exists():
-        shutil.rmtree(p["loc_dir"])
+    known_loc = list(state.get("installed_loc_files") or KNOWN_LOC_FALLBACK_FILES)
+    _remove_known_files_safe(p["loc_dir"], known_loc)
     for bdir in state.get("bridge_dirs", []):
-        bp = Path(bdir)
-        if bp.exists():
-            shutil.rmtree(bp)
+        _remove_known_files_safe(Path(bdir), KNOWN_BRIDGE_FILES)
     has_other_autoloads = remove_from_override(p["override_path"])
 
     restored_sha = ""
@@ -491,8 +549,7 @@ def do_uninstall(app_bundle: Path) -> None:
             if p["orig_dylib"].is_file():
                 p["orig_dylib"].unlink()
 
-    if p["backup_dir"].exists():
-        shutil.rmtree(p["backup_dir"])
+    _remove_known_files_safe(p["backup_dir"], (state_name, sentry_name, "backup_manifest.json", "install_last.log"))
     clear_quarantine(app_bundle)
     expected_sha = str(state.get("orig_sentry_sha256", ""))
     if restored_sha:
