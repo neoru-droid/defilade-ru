@@ -5,6 +5,8 @@ class TutorialCaptions extends Node:
 
 	var _loc: Node
 	var _coach: CanvasLayer
+	var _portrait: Control
+	var _gap := 0.0
 	var _lines: Script
 	var _original: Array = []
 	var _chunks: Array = []
@@ -29,6 +31,17 @@ class TutorialCaptions extends Node:
 		_lines = _loc._load_script_cached(LINES)
 		if _lines == null or not _lines.has_method("placeholder_text") or not _lines.has_method("reading"):
 			set_process(false)
+			return
+		if not _coach.has_method("caption_rect"):
+			return
+		_portrait = _coach.get_node_or_null("InstructorScreen") as Control
+		if _portrait == null:
+			return
+		# CoachScreen must measure the translated caption, not the English one.
+		_portrait.process_priority = maxi(_portrait.process_priority, process_priority + 1)
+		var gap: Variant = _portrait.get("GAP")
+		if gap is float or gap is int:
+			_gap = float(gap)
 
 	func _process(_delta: float) -> void:
 		var words: Array = _coach.cap_words
@@ -39,15 +52,32 @@ class TutorialCaptions extends Node:
 			if showing_ru:
 				_show(_original, _chunks)
 			return
-		if showing_ru:
-			return
-		# The coach can receive the same English array on every frame.
-		if not is_same(words, _original):
-			_original = words
-			_chunks = _coach.cap_chunks
-			_ru = _translate(words)
-		if not _ru.is_empty():
+		if not showing_ru:
+			# The coach can receive the same English array on every frame.
+			if not is_same(words, _original):
+				_original = words
+				_chunks = _coach.cap_chunks
+				_ru = _translate(words)
+			if _ru.is_empty():
+				return
 			_show(_ru.words, _ru.chunks)
+		if is_instance_valid(_portrait):
+			# Check the final position after CoachScreen has moved this frame.
+			_clear_caption.call_deferred()
+
+	func _clear_caption() -> void:
+		# A wider line can cover the portrait's old position during its glide.
+		if not is_instance_valid(_portrait) or not _portrait.visible or not is_inside_tree():
+			return
+		var cap: Rect2 = _coach.caption_rect()
+		if not cap.has_area() or not _portrait.get_rect().intersects(cap.grow(_gap)):
+			return
+		var left := cap.position.x - _portrait.size.x - _gap
+		if left >= 0.0:
+			_portrait.position.x = left
+		else:
+			# Keep the fading portrait clear when there is no room beside the text.
+			_portrait.position.y = maxf(0.0, cap.position.y - _portrait.size.y - _gap)
 
 	func _show(words: Array, chunks: Array) -> void:
 		_coach.set_caption(words, chunks, _coach.cap_t)
