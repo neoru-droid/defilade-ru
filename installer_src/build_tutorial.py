@@ -33,17 +33,11 @@ def build(source: Path, dest: Path) -> None:
         raise SystemExit("Expected the original v1.3 UI hook in ru_patch.gd.")
     fragment = (HERE / "tutorial_captions.gd").read_text(encoding="utf-8")
     text = text.replace(HOOK, HOOK + ATTACH) + "\n\n" + fragment
-    files = {patch: text.encode("utf-8")}
-    for name in ("ru_RU.json", "ru_dict.json"):
-        data = (HERE.parent / "translations" / name).read_bytes().replace(b"\r\n", b"\n")
-        json.loads(data)
-        files["neoru_loc/" + name] = data
-    for path, data in files.items():
-        entries[path]["sha256"] = hashlib.sha256(data).hexdigest()
+    data = text.encode("utf-8")
+    entries[patch]["sha256"] = hashlib.sha256(data).hexdigest()
 
     shutil.copytree(source, dest)
-    for path, data in files.items():
-        (dest / "payload" / "files" / path).write_bytes(data)
+    (dest / "payload" / "files" / patch).write_bytes(data)
     (dest / "payload" / "manifest.json").write_bytes(
         (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     )
