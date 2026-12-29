@@ -1,12 +1,12 @@
 # Defilade - Русификатор [RU]
 
-**[Скачать русификатор 1.5.1](https://github.com/neoru-droid/defilade-ru/releases/latest)** · [Все версии](https://github.com/neoru-droid/defilade-ru/releases)
+**[Скачать русификатор 1.5.2](https://github.com/neoru-droid/defilade-ru/releases/latest)** · [Все версии](https://github.com/neoru-droid/defilade-ru/releases)
 
-Версия 1.5.1 для Defilade v0.1.280 (Steam BuildID 27743284).
+Версия 1.5.2 для Defilade v0.1.281 (Steam BuildID 27745943).
 
-После проверки файлов в Steam установщик распознаёт резервную копию исходной библиотеки. Сообщение о выходе игрока из боя теперь на русском.
+Установщик работает из папок OneDrive, автоматически подхватывает и сохраняет прежние резервы DLL от прошлых версий 1.0-1.5.1 и после проверки файлов Steam, не ломается на пустой или оставшейся папке `mods/DefiladeSE` и не привязывается к одной версии `libsentry.windows.release.x86_64.dll`. Сообщение о выходе игрока из боя переведено.
 
-Если меню осталось на английском, нажмите F7 или «Включить русский». При сообщении о неизвестной резервной копии не удаляйте DLL. Пришлите снимок ошибки и версии игры и перевода в [Issues](https://github.com/neoru-droid/defilade-ru/issues).
+Если меню осталось на английском, нажмите F7 или «Включить русский». При проблеме с установкой пришлите снимок ошибки и версии игры и перевода в [Issues](https://github.com/neoru-droid/defilade-ru/issues).
 
 ![Defilade](docs/screenshots/cover_wide.png)
 
@@ -20,22 +20,22 @@
 
 ## Установка
 
-Закройте игру и распакуйте архив целиком в отдельную папку. Версию 1.5 можно обновить сразу. Для перехода с 1.3 сначала верните оригинал установщиком 1.3.
+Закройте игру и распакуйте архив целиком в отдельную папку. Версию 1.5.2 можно ставить поверх прошлых версий 1.0-1.5.1 и после проверки файлов Steam.
 
-Если после установки версии 1.5 появилось сообщение о мосте DefiladeSE в профиле или вне папки игры, верните оригинал установщиком 1.5. Затем установите 1.5.1. При другой ошибке остановитесь и пришлите снимок. В Windows проверяется комплект DefiladeSE 1.3.0 с сохранённой исходной DLL. На Mac установка при обнаружении расширителя остановится.
+При реально активном загрузчике DefiladeSE ставится мост совместимости `mods/neoru_loc_bridge` без замены `libsentry` и `override.cfg`. Если папка `mods/DefiladeSE` пуста или осталась при штатной библиотеке игры, включается загрузчик `neoru_loader`, а папка `mods/DefiladeSE` сохраняется нетронутой.
 
 - В Windows запустите `Defilade-RU-Install.bat`. Проверьте папку игры и нажмите «Установить русификатор».
-- На Mac откройте `install-macos.command`.
-- На Steam Deck и Linux откройте терминал в папке с файлами и выполните `bash install-steamdeck.sh`.
+- На Mac откройте `install-macos.command` (или выполните `xattr -dr com.apple.quarantine . && sh install-macos.sh --install`).
+- На Steam Deck и Linux откройте терминал в папке с файлами и выполните `chmod +x install-steamdeck.sh && ./install-steamdeck.sh`.
 
 Оригинальные голоса остаются по умолчанию. Если хотите слышать русскую речь в обучении, бою и по рации, выберите «Озвучка». Голоса синтетические. Для удаления перевода выберите «Вернуть оригинал» или запустите соответствующий скрипт с параметром `--uninstall`.
 
 ## Проверка архива
 
-`Defilade-RU-v1.5.1.zip` · 175,352,380 байт
-SHA-256 `c5582ef3e127a94e6fb830e6efa5fa88e22f79ae3f2abdcd48336f5554c87923`
+`Defilade-RU-v1.5.2.zip` · 175,353,325 байт
+SHA-256 `af43f3660bdd40bdf14179cbbb5ba2581972bd43b2fc76f78e443ccd1088eda4`
 
-[VirusTotal, архив 0/55](https://www.virustotal.com/gui/file/c5582ef3e127a94e6fb830e6efa5fa88e22f79ae3f2abdcd48336f5554c87923) · [Windows DLL 0/67](https://www.virustotal.com/gui/file/caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41) · [macOS dylib 0/62](https://www.virustotal.com/gui/file/f56c9ca4818030a623cedab8a0c40682cc89e8712389336323c47405a8a040d6)
+[VirusTotal, архив 0/65](https://www.virustotal.com/gui/file/af43f3660bdd40bdf14179cbbb5ba2581972bd43b2fc76f78e443ccd1088eda4) · [Windows DLL 0/67](https://www.virustotal.com/gui/file/caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41) · [macOS dylib 0/62](https://www.virustotal.com/gui/file/f56c9ca4818030a623cedab8a0c40682cc89e8712389336323c47405a8a040d6)
 
 ## Скриншоты
 
@@ -50,8 +50,14 @@ SHA-256 `c5582ef3e127a94e6fb830e6efa5fa88e22f79ae3f2abdcd48336f5554c87923`
 
 ## История обновлений
 
+### 1.5.2 (Steam BuildID 27745943)
+
+Адаптация под Defilade v0.1.281. Установщик работает из папок с OneDrive, сам подхватывает резервные копии DLL от прошлых версий и сохраняет русский язык при пустой папке `mods/DefiladeSE`. Переведено сообщение о выходе игрока из матча.
+
 ### 1.5 (Steam BuildID 27690032)
 
 Добавлена русская озвучка по выбору. Переведены субтитры инструктора и подписи на 11 иллюстрациях справки.
 
-Перевод подготовлен с помощью нейросети.
+## Обратная связь
+
+Перевод сделан нейросетью и проверен в игре. Если нашли опечатку, неточный термин или обрезание строки, скиньте скриншот в комментариях под [открытым постом перевода на Boosty](https://boosty.to/cd_tixo/posts/420531a4-41e9-4250-af4b-9c05bcf1bda8?utm_source=github&utm_medium=readme_feedback&utm_campaign=defilade) (без регистрации на GitHub) или откройте [Issue на GitHub](https://github.com/neoru-droid/defilade-ru/issues/new?template=translation_fix.md), поправлю.

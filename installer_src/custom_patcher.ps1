@@ -8,7 +8,11 @@
 
     [string]$PayloadDir = '',
 
-    [string]$BackupDir = ''
+    [string]$BackupDir = '',
+
+    [switch]$Voice,
+
+    [scriptblock]$OnProgress = $null
 )
 
 Set-StrictMode -Version Latest
@@ -57,26 +61,61 @@ function Test-IsReparsePoint {
     param([string]$Path)
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
     if (-not [System.IO.Directory]::Exists($Path) -and -not [System.IO.File]::Exists($Path)) { return $false }
-    $attr = [System.IO.File]::GetAttributes($Path)
-    return (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        $lt = $item.PSObject.Properties['LinkType']
+        return ($null -ne $lt -and -not [string]::IsNullOrWhiteSpace([string]$lt.Value))
+    } catch {
+        return $true
+    }
+}
+
+function Test-DirHasEntries {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not [System.IO.Directory]::Exists($Path)) { return $false }
+    try {
+        return ([System.IO.Directory]::GetFileSystemEntries($Path).Length -gt 0)
+    } catch {
+        return $false
+    }
+}
+
+function Save-PreservedBackupCopy {
+    param([string]$SrcPath, [string]$DestDir, [string]$Tag = 'prev')
+    if (-not [System.IO.File]::Exists($SrcPath)) { return '' }
+    $bytes = [System.IO.File]::ReadAllBytes($SrcPath)
+    $sha8 = (Get-Sha256Hex -Bytes $bytes).Substring(0, 8)
+    $dest = Join-Path $DestDir ("libsentry_orig.$Tag.$sha8.dll")
+    if (-not [System.IO.File]::Exists($dest)) {
+        Write-BytesAtomic -TargetPath $dest -Bytes $bytes
+    }
+    return $dest
 }
 
 function Remove-StaleBridgeDirs {
     param([string[]]$Paths)
+    $accepted = @(Get-AllowedDefiladeSeBridgeTargets)
     $ownedFiles = @('mod.json', 'se_bridge.gd')
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($dirPath in $Paths) {
-        if ([string]::IsNullOrWhiteSpace($dirPath) -or -not [System.IO.Directory]::Exists($dirPath)) { continue }
-        if (Test-IsReparsePoint -Path $dirPath) { continue }
+        if ([string]::IsNullOrWhiteSpace($dirPath)) { continue }
+        $normDir = [System.IO.Path]::GetFullPath($dirPath).TrimEnd('\', '/')
+        if (-not $seen.Add($normDir)) { continue }
+        if (-not [System.IO.Directory]::Exists($normDir)) { continue }
+        if ($normDir -notin $accepted -or (Test-IsReparsePoint -Path $normDir) -or (Test-IsReparsePoint -Path (Split-Path -Parent $normDir))) { continue }
         foreach ($fname in $ownedFiles) {
-            $fpath = Join-Path $dirPath $fname
+            $fpath = Join-Path $normDir $fname
             if ([System.IO.File]::Exists($fpath) -and -not (Test-IsReparsePoint -Path $fpath)) {
+                $src = Join-Path (Join-Path $PayloadDir 'loader/defilade_se_bridge') $fname
+                $legacy = $fname -eq 'mod.json' -and ([IO.File]::ReadAllText($fpath) -ceq '{"id":"neoru_loc_bridge"}')
+                if (-not $legacy -and (-not [IO.File]::Exists($src) -or ((Get-FileHash -LiteralPath $fpath).Hash -ne (Get-FileHash -LiteralPath $src).Hash))) { continue }
                 Clear-FileReadOnly -Path $fpath
                 [System.IO.File]::Delete($fpath)
             }
         }
         try {
-            if ([System.IO.Directory]::GetFileSystemEntries($dirPath).Length -eq 0) {
-                [System.IO.Directory]::Delete($dirPath, $false)
+            if ([System.IO.Directory]::GetFileSystemEntries($normDir).Length -eq 0) {
+                [System.IO.Directory]::Delete($normDir, $false)
             }
         } catch { }
     }
@@ -308,23 +347,47 @@ function Test-NeoLocInOverrideCfg {
 function Test-DefiladeSeInstalled {
     param([string]$RootDir)
     if ([System.IO.File]::Exists((Join-Path $RootDir 'DefiladeSE.dll')) -or
-        [System.IO.Directory]::Exists((Join-Path $RootDir 'mods\DefiladeSE')) -or
-        [System.IO.Directory]::Exists((Join-Path $RootDir 'mods\defilade_se'))) {
+        (Test-DirHasEntries -Path (Join-Path $RootDir 'mods\DefiladeSE')) -or
+        (Test-DirHasEntries -Path (Join-Path $RootDir 'mods\defilade_se'))) {
         return $true
     }
     if (-not [string]::IsNullOrWhiteSpace($env:NEORU_DEFILADESE_MODS_DIR)) {
-        if ([System.IO.Directory]::Exists((Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'DefiladeSE')) -or
-            [System.IO.Directory]::Exists((Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'defilade_se'))) {
+        if ((Test-DirHasEntries -Path (Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'DefiladeSE')) -or
+            (Test-DirHasEntries -Path (Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'defilade_se'))) {
             return $true
         }
     } elseif (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
         $appMods = Join-Path $env:APPDATA 'Godot\app_userdata\Defilade\mods'
-        if ([System.IO.Directory]::Exists((Join-Path $appMods 'DefiladeSE')) -or
-            [System.IO.Directory]::Exists((Join-Path $appMods 'defilade_se'))) {
+        if ((Test-DirHasEntries -Path (Join-Path $appMods 'DefiladeSE')) -or
+            (Test-DirHasEntries -Path (Join-Path $appMods 'defilade_se'))) {
             return $true
         }
     }
     return $false
+}
+
+function Test-DefiladeSeActive {
+    param([string]$RootDir)
+    if ([System.IO.File]::Exists((Join-Path $RootDir 'DefiladeSE.dll'))) {
+        return $true
+    }
+    $liveDll = Join-Path $RootDir $script:SentryDllName
+    return (Test-IsThirdPartyLoaderDll -DllPath $liveDll)
+}
+
+function Get-AllowedDefiladeSeBridgeTargets {
+    $targets = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($cand in @(
+        (Join-Path (Join-Path $GameDir 'mods') 'neoru_loc_bridge'),
+        $(if (-not [string]::IsNullOrWhiteSpace($env:NEORU_DEFILADESE_MODS_DIR)) { Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'neoru_loc_bridge' } else { '' }),
+        $(if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) { Join-Path (Join-Path $env:APPDATA 'Godot\app_userdata\Defilade\mods') 'neoru_loc_bridge' } else { '' })
+    )) {
+        if ([string]::IsNullOrWhiteSpace($cand)) { continue }
+        $full = [System.IO.Path]::GetFullPath($cand).TrimEnd('\', '/')
+        if ($seen.Add($full)) { $targets.Add($full) }
+    }
+    return $targets.ToArray()
 }
 
 function Get-DefiladeSeBridgeTargets {
@@ -332,13 +395,14 @@ function Get-DefiladeSeBridgeTargets {
     if (-not [string]::IsNullOrWhiteSpace($env:NEORU_DEFILADESE_MODS_DIR)) {
         $targets.Add((Join-Path $env:NEORU_DEFILADESE_MODS_DIR 'neoru_loc_bridge'))
     } else {
+        $localMods = Join-Path $GameDir 'mods'
+        $targets.Add((Join-Path $localMods 'neoru_loc_bridge'))
         if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
             $appMods = Join-Path $env:APPDATA 'Godot\app_userdata\Defilade\mods'
-            $targets.Add((Join-Path $appMods 'neoru_loc_bridge'))
-        }
-        $localMods = Join-Path $GameDir 'mods'
-        if ([System.IO.Directory]::Exists($localMods)) {
-            $targets.Add((Join-Path $localMods 'neoru_loc_bridge'))
+            if ((Test-DirHasEntries -Path (Join-Path $appMods 'DefiladeSE')) -or
+                (Test-DirHasEntries -Path (Join-Path $appMods 'defilade_se'))) {
+                $targets.Add((Join-Path $appMods 'neoru_loc_bridge'))
+            }
         }
     }
     return $targets.ToArray()
@@ -355,6 +419,12 @@ function Install-DefiladeSeBridge {
     $gdBytes = [System.IO.File]::ReadAllBytes($gdSrc)
     $installedDirs = New-Object System.Collections.Generic.List[string]
     foreach ($dirPath in (Get-DefiladeSeBridgeTargets)) {
+        if ((Test-IsReparsePoint -Path $dirPath) -or (Test-IsReparsePoint -Path (Split-Path -Parent $dirPath))) { throw 'Ссылка вместо каталога моста.' }
+        foreach ($name in @('mod.json','se_bridge.gd')) {
+            $dst = Join-Path $dirPath $name
+            if ((Test-IsReparsePoint -Path $dst) -or ([IO.File]::Exists($dst) -and
+                (Get-FileHash -LiteralPath $dst).Hash -ne (Get-FileHash -LiteralPath (Join-Path $bridgeSrc $name)).Hash)) { throw 'Файл моста изменён.' }
+        }
         Write-BytesAtomic -TargetPath (Join-Path $dirPath 'mod.json') -Bytes $modBytes
         Write-BytesAtomic -TargetPath (Join-Path $dirPath 'se_bridge.gd') -Bytes $gdBytes
         $installedDirs.Add($dirPath)
@@ -381,34 +451,109 @@ function Install-DefiladeLoader {
 
     $loaderBytes = [System.IO.File]::ReadAllBytes($loaderSrc)
     $loaderSha = Get-Sha256Hex -Bytes $loaderBytes
+    if ($loaderSha -ne 'caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41') { throw 'Изменён загрузчик в пакете.' }
     $liveIsOurs = Test-IsNeoruLoaderDll -DllPath $liveDll
     $bakOrigCopy = Join-Path $BackupDir $script:SentryDllName
     $hasExplicitSe = Test-DefiladeSeInstalled -RootDir $GameDir
-    $liveIsThirdParty = Test-IsThirdPartyLoaderDll -DllPath $liveDll
-    $seDetected = $hasExplicitSe -or $liveIsThirdParty
+    $seActive = Test-DefiladeSeActive -RootDir $GameDir
 
     $mode = ''
     $createdOrig = $prevCreatedOrig
     $origSha = [string](Get-StateProp -Obj $prevState -Name 'orig_sentry_sha256' -Default '')
     $bridgeDirs = @()
+    if ((Get-StateProp -Obj $prevState -Name 'mode' -Default '') -eq 'defilade_se_bridge' -and
+        [IO.File]::Exists($bakOrigCopy) -and [IO.File]::Exists($origDll) -and [IO.File]::Exists($liveDll) -and
+        ((Get-FileHash -LiteralPath $origDll).Hash -eq (Get-FileHash -LiteralPath $liveDll).Hash) -and
+        ((Get-FileHash -LiteralPath $origDll).Hash -eq (Get-FileHash -LiteralPath $bakOrigCopy).Hash)) {
+        $prevCreatedOrig = $true
+        $origSha = (Get-FileHash -LiteralPath $origDll).Hash
+    }
+    if ([IO.File]::Exists($origDll) -and -not $liveIsOurs -and -not $seActive) {
+        $origIsOurs = Test-IsNeoruLoaderDll -DllPath $origDll
+        $origIs3p = Test-IsThirdPartyLoaderDll -DllPath $origDll
+        $liveBytesCheck = if ([IO.File]::Exists($liveDll)) { [IO.File]::ReadAllBytes($liveDll) } else { $null }
+        $origBytesCheck = [IO.File]::ReadAllBytes($origDll)
+        $origHashCheck = Get-Sha256Hex -Bytes $origBytesCheck
+        $liveHashCheck = if ($null -ne $liveBytesCheck) { Get-Sha256Hex -Bytes $liveBytesCheck } else { '' }
+        if (-not $origIsOurs -and -not $origIs3p -and $origBytesCheck.Length -gt 0 -and $origHashCheck -eq $liveHashCheck) {
+            # Genuine matching backup from an earlier install or Steam Verify: adopt seamlessly.
+            $prevCreatedOrig = $true
+            $origSha = $origHashCheck
+            Write-BytesAtomic -TargetPath $bakOrigCopy -Bytes $origBytesCheck
+            Write-Output 'Найден подходящий резерв libsentry_orig.dll от прошлой установки: подключён автоматически.'
+        } else {
+            # Outdated or unrecognized backup while live DLL is vanilla: preserve safely and refresh backup from Steam DLL.
+            $kept = Save-PreservedBackupCopy -SrcPath $origDll -DestDir $BackupDir -Tag 'prev'
+            Write-Output "Старый резерв libsentry_orig.dll сохранён в $kept и обновлён из текущей библиотеки игры."
+        }
+    }
+    if ($prevCreatedOrig -and -not $liveIsOurs -and [IO.File]::Exists($liveDll) -and -not $seActive) {
+        # Steam Verify or patch restored vanilla DLL: refresh backup after preserving previous copy if different.
+        $liveHashNow = Get-Sha256Hex -Bytes ([IO.File]::ReadAllBytes($liveDll))
+        if ($origSha -and $liveHashNow -ne $origSha -and [IO.File]::Exists($origDll)) {
+            [void](Save-PreservedBackupCopy -SrcPath $origDll -DestDir $BackupDir -Tag 'prev')
+        }
+        $prevCreatedOrig = $false
+        $origSha = ''
+    }
+    if ($prevCreatedOrig -and $liveIsOurs -and (-not [IO.File]::Exists($origDll) -or ((Get-Sha256Hex -Bytes ([IO.File]::ReadAllBytes($origDll))) -ne $origSha))) {
+        if ([IO.File]::Exists($bakOrigCopy) -and -not (Test-IsNeoruLoaderDll -DllPath $bakOrigCopy) -and -not (Test-IsThirdPartyLoaderDll -DllPath $bakOrigCopy)) {
+            $bBytes = [IO.File]::ReadAllBytes($bakOrigCopy)
+            Write-BytesAtomic -TargetPath $origDll -Bytes $bBytes
+            $origSha = Get-Sha256Hex -Bytes $bBytes
+        } elseif ([IO.File]::Exists($origDll) -and -not (Test-IsNeoruLoaderDll -DllPath $origDll) -and -not (Test-IsThirdPartyLoaderDll -DllPath $origDll)) {
+            $oBytes = [IO.File]::ReadAllBytes($origDll)
+            $origSha = Get-Sha256Hex -Bytes $oBytes
+            Write-BytesAtomic -TargetPath $bakOrigCopy -Bytes $oBytes
+        } else {
+            throw 'Оригинал библиотеки повреждён или отсутствует. Выполните проверку целостности файлов игры в Steam и повторите установку.'
+        }
+    }
 
-    if ($seDetected -and -not $liveIsOurs) {
-        # Case 3: DefiladeSE or third-party wrapper already owns the game. Never overwrite libsentry or touch override.cfg.
+    if ($seActive -and -not $liveIsOurs) {
+        # Case 3: DefiladeSE or third-party wrapper actively owns libsentry. Never overwrite libsentry or touch override.cfg.
         $mode = 'defilade_se_bridge'
         $createdOrig = $false
         $bridgeDirs = @(Install-DefiladeSeBridge)
-        Write-Output "Обнаружен DefiladeSE: оригинальный libsentry и override.cfg не затронуты, установлен мост neoru_loc_bridge."
+        Write-Output "Обнаружен активный DefiladeSE: оригинальный libsentry и override.cfg не затронуты, установлен мост neoru_loc_bridge."
     } elseif ($liveIsOurs) {
         # Case 2: Our loader is already active (previous install or sibling mod). Never overwrite libsentry_orig.dll.
         $mode = 'loader_shared'
-        Remove-StaleBridgeDirs -Paths (@(Get-StateProp -Obj $prevState -Name 'bridge_dirs' -Default @()) + @(Get-DefiladeSeBridgeTargets))
+        $sibling = Join-Path $GameDir 'neoru_mod\pult_shtaba.gd'
+        if (-not $createdOrig) {
+            $candidateOrig = if ([IO.File]::Exists($origDll) -and -not (Test-IsReparsePoint -Path $origDll)) {
+                $origDll
+            } elseif ([IO.File]::Exists($bakOrigCopy) -and -not (Test-IsReparsePoint -Path $bakOrigCopy)) {
+                $bakOrigCopy
+            } else {
+                ''
+            }
+            if (-not $candidateOrig) {
+                throw 'Остался загрузчик без резерва оригинала. Выполните проверку целостности файлов игры в Steam и повторите установку.'
+            }
+            if ((Test-IsNeoruLoaderDll -DllPath $candidateOrig) -or (Test-IsThirdPartyLoaderDll -DllPath $candidateOrig)) {
+                throw 'Резервная копия содержит загрузчик вместо оригинала игры. Выполните проверку целостности файлов игры в Steam.'
+            }
+            $candBytes = [IO.File]::ReadAllBytes($candidateOrig)
+            if ($candBytes.Length -eq 0) {
+                throw 'Резервная копия пуста. Выполните проверку целостности файлов игры в Steam.'
+            }
+            $origSha = Get-Sha256Hex -Bytes $candBytes
+            $createdOrig = $true
+            if ($candidateOrig -ne $origDll) { Write-BytesAtomic -TargetPath $origDll -Bytes $candBytes }
+            if ($candidateOrig -ne $bakOrigCopy) { Write-BytesAtomic -TargetPath $bakOrigCopy -Bytes $candBytes }
+        }
+        Remove-StaleBridgeDirs -Paths (@(Get-StateProp -Obj $prevState -Name 'bridge_dirs' -Default @()) + @(Get-AllowedDefiladeSeBridgeTargets))
         Write-BytesAtomic -TargetPath $liveDll -Bytes $loaderBytes
         Merge-OverrideCfg -Path $overridePath
         Write-Output "Загрузчик neoru_loader обновлён без перезаписи libsentry_orig.dll; override.cfg объединён."
     } else {
         # Case 1: Fresh install or Steam patch replaced our loader with vanilla libsentry (ignore any orphaned libsentry_orig.dll).
         $mode = 'loader_fresh'
-        Remove-StaleBridgeDirs -Paths (@(Get-StateProp -Obj $prevState -Name 'bridge_dirs' -Default @()) + @(Get-DefiladeSeBridgeTargets))
+        Remove-StaleBridgeDirs -Paths (@(Get-StateProp -Obj $prevState -Name 'bridge_dirs' -Default @()) + @(Get-AllowedDefiladeSeBridgeTargets))
+        if ($hasExplicitSe) {
+            Write-Output 'Найдена папка mods/DefiladeSE при штатной DLL игры: включён загрузчик neoru_loader, папка mods/DefiladeSE сохранена.'
+        }
         if ([System.IO.File]::Exists($liveDll)) {
             $origBytes = [System.IO.File]::ReadAllBytes($liveDll)
             $origSha = Get-Sha256Hex -Bytes $origBytes
@@ -439,41 +584,68 @@ function Uninstall-DefiladeLoader {
     $statePath = Join-Path $BackupDir $script:StateFileName
     $state = Read-StateJson -Path $statePath
 
-    $ovRes = Remove-NeoLocFromOverrideCfg -Path $overridePath
-    $bridgeDirs = @(Get-StateProp -Obj $state -Name 'bridge_dirs' -Default @())
-    Remove-StaleBridgeDirs -Paths $bridgeDirs
-
     $createdOrig = [bool](Get-StateProp -Obj $state -Name 'created_sentry_orig' -Default $false)
     $mode = [string](Get-StateProp -Obj $state -Name 'mode' -Default '')
 
-    if ($createdOrig -and ($mode -ne 'defilade_se_bridge') -and (-not $ovRes.HasRemainingAutoloads)) {
-        $restoreSrc = ''
+    $restoreSrc = ''
+    $origBytes = $null
+    $expectedOrig = [string](Get-StateProp -Obj $state -Name 'orig_sentry_sha256' -Default '')
+    $liveIsOurs = Test-IsNeoruLoaderDll -DllPath $liveDll
+    $liveIs3p = Test-IsThirdPartyLoaderDll -DllPath $liveDll
+    $canRestoreDll = $false
+    # Preflight before touching autoload entries. Do not copy a symlink or non-vanilla backup.
+    if ($createdOrig -and ($mode -ne 'defilade_se_bridge')) {
         if ([System.IO.File]::Exists($origDll)) {
             $restoreSrc = $origDll
-        } else {
-            $bakCopy = Join-Path $BackupDir $script:SentryDllName
-            if ([System.IO.File]::Exists($bakCopy)) { $restoreSrc = $bakCopy }
+        } elseif ([IO.File]::Exists((Join-Path $BackupDir $script:SentryDllName))) {
+            $restoreSrc = (Join-Path $BackupDir $script:SentryDllName)
         }
         if (-not [string]::IsNullOrWhiteSpace($restoreSrc)) {
+            foreach ($candidate in @($restoreSrc, $liveDll)) {
+                if (Test-IsReparsePoint -Path $candidate) {
+                    throw 'Вместо файла найдена ссылка. Восстановление остановлено.'
+                }
+            }
+            if ((Test-IsNeoruLoaderDll -DllPath $restoreSrc) -or (Test-IsThirdPartyLoaderDll -DllPath $restoreSrc)) {
+                throw 'Резервная копия не похожа на оригинал игры. Восстановление остановлено.'
+            }
             $origBytes = [System.IO.File]::ReadAllBytes($restoreSrc)
-            Write-BytesAtomic -TargetPath $liveDll -Bytes $origBytes
-            if ([System.IO.File]::Exists($origDll)) {
-                Clear-FileReadOnly -Path $origDll
-                [System.IO.File]::Delete($origDll)
+            if ($origBytes.Length -gt 0 -and ($liveIsOurs -or -not [System.IO.File]::Exists($liveDll))) {
+                $canRestoreDll = $true
+            } elseif (-not $liveIsOurs -and -not $liveIs3p -and [System.IO.File]::Exists($liveDll)) {
+                # Steam already restored a vanilla DLL; remove only our files and stale backup if identical.
+                $canRestoreDll = $false
             }
-            $bakCopyClean = Join-Path $BackupDir $script:SentryDllName
-            if ([System.IO.File]::Exists($bakCopyClean)) {
-                try {
-                    Clear-FileReadOnly -Path $bakCopyClean
-                    [System.IO.File]::Delete($bakCopyClean)
-                } catch { }
-            }
-            Write-Output "Восстановлен оригинальный $script:SentryDllName и удалён $script:SentryOrigName."
         }
+    }
+
+    $ovRes = Remove-NeoLocFromOverrideCfg -Path $overridePath
+    $bridgeDirs = @(Get-StateProp -Obj $state -Name 'bridge_dirs' -Default @()) + @(Get-AllowedDefiladeSeBridgeTargets)
+    Remove-StaleBridgeDirs -Paths $bridgeDirs
+
+    if ($canRestoreDll -and (-not $ovRes.HasRemainingAutoloads)) {
+        Write-BytesAtomic -TargetPath $liveDll -Bytes $origBytes
+        if ([System.IO.File]::Exists($origDll)) {
+            Clear-FileReadOnly -Path $origDll
+            [System.IO.File]::Delete($origDll)
+        }
+        Write-Output "Восстановлен оригинальный $script:SentryDllName и удалён $script:SentryOrigName."
     } elseif ($ovRes.HasRemainingAutoloads) {
         Write-Output "Удалена только запись NeoLocRu; соседние [autoload] моды и загрузчик сохранены."
+    } elseif ($createdOrig -and ($mode -ne 'defilade_se_bridge') -and -not $liveIsOurs) {
+        Write-Output "Оригинальная библиотека уже восстановлена (например, проверкой Steam); запись NeoLocRu удалена."
     } else {
         Write-Output "Запись NeoLocRu удалена без изменения чужого загрузчика."
+    }
+
+    # When ModMenu stays active it still has libsentry_orig.dll. Only remove our identical private copy.
+    $bakCopyClean = Join-Path $BackupDir $script:SentryDllName
+    if ($createdOrig -and ($mode -ne 'defilade_se_bridge') -and
+        [IO.File]::Exists($bakCopyClean) -and (-not (Test-IsReparsePoint -Path $bakCopyClean)) -and
+        ((-not $ovRes.HasRemainingAutoloads) -or [IO.File]::Exists($origDll)) -and
+        ((-not $expectedOrig) -or ((Get-Sha256Hex -Bytes ([IO.File]::ReadAllBytes($bakCopyClean))) -eq $expectedOrig))) {
+        Clear-FileReadOnly -Path $bakCopyClean
+        [System.IO.File]::Delete($bakCopyClean)
     }
 
     if ([System.IO.File]::Exists($statePath)) {
