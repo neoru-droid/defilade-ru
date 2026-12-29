@@ -60,4 +60,4 @@ SHA-256 `af43f3660bdd40bdf14179cbbb5ba2581972bd43b2fc76f78e443ccd1088eda4`
 
 ## Обратная связь
 
-Перевод сделан нейросетью и проверен в игре. Если нашли опечатку, неточный термин или обрезание строки, скиньте скриншот в комментариях под [открытым постом перевода на Boosty](https://boosty.to/cd_tixo/posts/420531a4-41e9-4250-af4b-9c05bcf1bda8?utm_source=github&utm_medium=readme_feedback&utm_campaign=defilade) (без регистрации на GitHub) или откройте [Issue на GitHub](https://github.com/neoru-droid/defilade-ru/issues/new?template=translation_fix.md), поправлю.
+Перевод сделан нейросетью и проверен в игре. Если нашли опечатку, неточный термин или обрезание строки, откройте [Issue на GitHub](https://github.com/neoru-droid/defilade-ru/issues/new?template=translation_fix.md) со скриншотом, поправлю.
