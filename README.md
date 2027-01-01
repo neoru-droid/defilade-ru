@@ -1,8 +1,8 @@
 # Defilade - Русификатор [RU]
 
-**[Скачать русификатор 1.5.3](https://github.com/neoru-droid/defilade-ru/releases/latest)** · [Все версии](https://github.com/neoru-droid/defilade-ru/releases)
+**[Скачать русификатор 1.5.4](https://github.com/neoru-droid/defilade-ru/releases/latest)** · [Все версии](https://github.com/neoru-droid/defilade-ru/releases)
 
-Версия 1.5.3 для Defilade v0.1.283 (Steam BuildID 27764010).
+Версия 1.5.4 для Defilade v0.1.283 (Steam BuildID 27764010).
 
 На русском доступны меню, приказы, описания отрядов, генератор карт и справка с иллюстрациями. Русскую озвучку инструктора, бойцов и рации можно включить при установке (по умолчанию остаются оригинальные голоса; русские голоса синтетические).
 
@@ -10,12 +10,10 @@
 
 ![Defilade](docs/screenshots/cover_wide.png)
 
-## Что нового в 1.5.3
+## Что нового в 1.5.4
 
-- В «Схватке RTS» переведены все восемь уровней сложности ИИ и подсказки к ним.
-- В генераторе карт исправлено отображение подсказок.
-- Загрузчик в Windows переведён на `winmm.dll`: штатная библиотека игры остаётся нетронутой, перевод сохраняется после проверки целостности файлов Steam.
-- Обновлён установщик для Windows: показывает текущую и новую версию, обновляет прошлые версии 1.0-1.5.2 без предварительного удаления.
+- Если в папке игры уже есть сторонний `winmm.dll`, установщик Windows автоматически переходит на резервный загрузчик `libsentry` и не трогает чужой файл.
+- Перевод и озвучка не загружаются в фоновом процессе одиночного боя и на выделенном сервере.
 
 ## Что переведено
 
@@ -27,7 +25,7 @@
 
 ## Установка
 
-Закройте игру и распакуйте архив `Defilade-RU-v1.5.3.zip` целиком в отдельную папку. Версию 1.5.3 можно ставить поверх прошлых версий 1.0-1.5.2 и после проверки файлов Steam.
+Закройте игру и распакуйте архив `Defilade-RU-v1.5.4.zip` целиком в отдельную папку. Версию 1.5.4 можно ставить поверх прошлых версий 1.0-1.5.3 и после проверки файлов Steam.
 
 - В Windows запустите `Defilade-RU-Install.bat`. Проверьте папку игры, при желании отметьте «Озвучка» и нажмите «Установить русификатор» (или «Обновить русификатор»).
 - На Mac откройте `install-macos.command` (или выполните `xattr -dr com.apple.quarantine . && sh install-macos.sh --install`).
@@ -37,12 +35,12 @@
 
 ## Проверка архива
 
-`Defilade-RU-v1.5.3.zip` · 175,598,021 байт (167.5 МБ)
-SHA-256 `68b66805725a8e3a5f333c739295fb97c952b997dc62496ea134cda953c38a3f`
+`Defilade-RU-v1.5.4.zip` · 175,600,977 байт (167.5 МБ)
+SHA-256 `8ade3f513df84bcc9c2332119c5850203cb959a21be198d06e17c2c5c01da86e`
 
-- [VirusTotal, архив 0/66](https://www.virustotal.com/gui/file/68b66805725a8e3a5f333c739295fb97c952b997dc62496ea134cda953c38a3f)
+- [VirusTotal, архив 0/65](https://www.virustotal.com/gui/file/8ade3f513df84bcc9c2332119c5850203cb959a21be198d06e17c2c5c01da86e)
 - [VirusTotal, winmm.dll (Windows) 0/70](https://www.virustotal.com/gui/file/f203f67e278f091e96b4a0771351e55b8c1e135ca07ada07b13c87c346665bc3)
-- [VirusTotal, libsentry.windows.release.x86_64.dll (Steam Deck) 0/67](https://www.virustotal.com/gui/file/caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41)
+- [VirusTotal, libsentry.windows.release.x86_64.dll (Steam Deck и резервный режим Windows) 0/67](https://www.virustotal.com/gui/file/caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41)
 - [VirusTotal, libsentry.macos.release.dylib (macOS) 0/62](https://www.virustotal.com/gui/file/f56c9ca4818030a623cedab8a0c40682cc89e8712389336323c47405a8a040d6)
 
 ## Скриншоты
@@ -57,6 +55,10 @@ SHA-256 `68b66805725a8e3a5f333c739295fb97c952b997dc62496ea134cda953c38a3f`
 ![Панель пехотных отделений и расчётов на правом HUD](docs/screenshots/07_battle_infantry.png)
 
 ## История обновлений
+
+### 1.5.4 (Steam BuildID 27764010)
+
+Добавлен автоматический запасной режим установки рядом со сторонним `winmm.dll`, перевод и озвучка безопасно отключаются в фоновом процессе боя и на выделенном сервере.
 
 ### 1.5.3 (Steam BuildID 27764010)
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Defilade - Русификатор v1.2 (Steam Deck / Linux Proton)
+# Defilade - Русификатор v1.5.4 (Steam Deck / Linux Proton)
 # Устанавливает neoru_loc/, безопасный загрузчик libsentry и запись NeoLocRu в override.cfg.
 
 APP_ID="5246700"

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Defilade - Русификатор v1.2 (macOS Apple Silicon / Intel)
+# Defilade - Русификатор v1.5.4 (macOS Apple Silicon / Intel)
 # Устанавливает neoru_loc/, безопасный загрузчик libsentry и запись NeoLocRu в override.cfg.
 
 APP_ID="5246700"
@@ -871,7 +871,7 @@ def _safe_input(prompt: str) -> str:
 
 def run_interactive(initial_bundle: Path | None) -> int:
     print("========================================")
-    print("  Defilade - Русификатор для macOS v1.2")
+    print("  Defilade - Русификатор для macOS v1.5.4")
     print("========================================")
     app_bundle = initial_bundle
     if app_bundle is None:
