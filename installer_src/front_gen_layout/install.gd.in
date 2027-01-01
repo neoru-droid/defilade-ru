@@ -1,0 +1,31 @@
+
+# Only the compact frontlines grid draws its label and value on the same baseline.
+var _front_rows: GDScript
+func _use_front_rows(view: Control) -> void:
+	if _ru_font_reg == null or _ru_font_bold == null or view.is_node_ready():
+		return
+	var base: Script = view.get_script()
+	# Keep the original layout on unknown versions of the view.
+	for method in ["_arrows","want","plate_rect","row_rect","code_now"]:
+		if not view.has_method(method):
+			return
+	var state := {}
+	for p in base.get_script_property_list():
+		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			state[p.name] = view.get(p.name)
+	if not state.has("local") or not state.has("_hits"):
+		return
+	if _front_rows != null and _front_rows.get_base_script()!=base:
+		return
+	if _front_rows == null:
+		var rows := GDScript.new()
+		rows.source_code = __SOURCE__
+		if rows.reload() != OK or rows.get_base_script()!=base:
+			return
+		_front_rows = rows
+	view.set_script(_front_rows)
+	if view.get_script()!=_front_rows:
+		return
+	for key in state:
+		view.set(key,state[key])
+	view.set("ru_layout_owner",self)

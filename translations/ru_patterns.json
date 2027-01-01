@@ -1002,5 +1002,21 @@
   {
     "pattern": "^(.+?)\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in$",
     "replace": "$1 · $2 из $3"
+  },
+  {
+    "pattern": "^CO-OP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+host away$",
+    "replace": "КООПЕРАТИВ  ·  $1 из $2  ·  хост отошёл"
+  },
+  {
+    "pattern": "^CO-OP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+password\\s+[·•]\\s+host away$",
+    "replace": "КООПЕРАТИВ  ·  $1 из $2  ·  пароль  ·  хост отошёл"
+  },
+  {
+    "pattern": "^PvP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+host away$",
+    "replace": "PvP  ·  $1 из $2  ·  хост отошёл"
+  },
+  {
+    "pattern": "^PvP\\s+[·•]\\s+(\\d+)\\s+of\\s+(\\d+)\\s+in\\s+[·•]\\s+password\\s+[·•]\\s+host away$",
+    "replace": "PvP  ·  $1 из $2  ·  пароль  ·  хост отошёл"
   }
 ]
