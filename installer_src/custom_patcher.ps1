@@ -26,9 +26,9 @@ $script:AutoloadKey = 'NeoLocRu'
 $script:AutoloadVal = '"*res://neoru_loc/ru_patch.gd"'
 $script:LoaderMarkerBytes = [System.Text.Encoding]::ASCII.GetBytes('[neoru_loader]')
 $script:StateFileName = 'defilade_loader_state.json'
-$script:Version = '1.5.4'
+$script:Version = '1.5.5'
 $script:ExpectedWinmmSha = 'f203f67e278f091e96b4a0771351e55b8c1e135ca07ada07b13c87c346665bc3'
-$script:ExpectedWinmmJsonSha = '6e0f2209a7017d44524d68619c9f9869c702c8c7e73b2c4fc5fff12004270194'
+$script:ExpectedWinmmJsonSha = '2d85b4d89205c362a520f74ef7f959fc968225be5c10bddacc7a64e9dce9fdf1'
 $script:ExpectedSentryLoaderSha = 'caf5d2313f3223b369ae8715423fe5a64ac5651fad6fa0eabbcd985073108c41'
 $hashes = @{
     'winmm.dll' = $script:ExpectedWinmmSha
@@ -686,6 +686,15 @@ function Get-DefiladeStatus {
 
     if ($installed) { Write-Output 'INSTALLED=True' } else { Write-Output 'INSTALLED=False' }
     if ($hasBackup) { Write-Output 'HAS_BACKUP=True' } else { Write-Output 'HAS_BACKUP=False' }
+    if ($installed) {
+        if ($hasBridge) {
+            Write-Output 'LOADER_MODE=defilade_se_bridge'
+            Write-Output 'LOADER_SUMMARY=Через мост DefiladeSE (mods/neoru_loc_bridge), исходные файлы игры сохранены'
+        } elseif ($hasOurLoader) {
+            Write-Output 'LOADER_MODE=libsentry_fallback'
+            Write-Output 'LOADER_SUMMARY=Через резервный libsentry.windows.release.x86_64.dll (оригинал в libsentry_orig.dll и ru_backup_orig)'
+        }
+    }
 }
 
 # Resolve only direct imports from the PE32+ executable. No executable code is loaded.
@@ -774,7 +783,7 @@ function Remove-OwnLog {
     }
 }
 
-# Defilade RU 1.5.4, Windows track: winmm.dll primary, paired libsentry fallback when winmm is occupied.
+# Defilade RU 1.5.5, Windows track: winmm.dll primary, paired libsentry fallback when winmm is occupied.
 $statePath = Join-Path $BackupDir $script:StateFileName
 $manifestPath = Join-Path $GameDir 'neoru_loc/manifest.json'
 $overridePath = Join-Path $GameDir $script:OverrideName
@@ -1085,6 +1094,10 @@ if ($Action -eq 'status') {
         [IO.File]::Exists((Join-Path $GameDir $script:SentryDllName))
     Write-Output "INSTALLED=$ok"
     Write-Output "HAS_BACKUP=$owns"
+    if ($ok) {
+        Write-Output "LOADER_MODE=$slot"
+        Write-Output "LOADER_SUMMARY=Через $slot.dll, резервная копия в ru_backup_orig (штатная библиотека игры сохранена)"
+    }
     return
 }
 
